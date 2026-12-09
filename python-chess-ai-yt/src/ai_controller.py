@@ -9,6 +9,24 @@ from dotenv import load_dotenv
 # Load environment variables
 load_dotenv()
 
+OPENROUTER_BASE_URL = "https://openrouter.ai/api/v1"
+# Override with CHESS_MODEL, e.g. CHESS_MODEL=meta/muse-ember-1.1:free
+MODEL = os.environ.get("CHESS_MODEL") or "anthropic/claude-haiku-5.5"
+REASONING_EFFORT = "low"
+
+
+def _request_kwargs(model: str) -> dict:
+    """Per-model request settings. meta/ (muse-ember) needs a reasoning effort it accepts
+    (medium matched Haiku's move quality; low was clearly weaker), a large token budget so
+    reasoning doesn't truncate the answer, and Meta's own endpoint."""
+    if model.startswith("meta/"):
+        return {
+            "reasoning_effort": "medium",
+            "max_tokens": 32000,
+            "extra_body": {"provider": {"order": ["meta"], "allow_fallbacks": True}},
+        }
+    return {"reasoning_effort": REASONING_EFFORT}
+
 # Import the chess tactics prompt
 import sys
 
@@ -20,11 +38,11 @@ class AIController:
     """Handles LLM-based AI moves for the chess game"""
 
     def __init__(self, api_key=None):
-        """Initialize AI controller with OpenAI client."""
-        self.api_key = api_key or os.environ.get("OPENAI_API_KEY")
+        """Initialize AI controller with an OpenRouter (OpenAI-compatible) client."""
+        self.api_key = api_key or os.environ.get("OPENROUTER_API_KEY")
         if not self.api_key:
-            raise ValueError("OPENAI_API_KEY environment variable not set")
-        self.client = OpenAI(api_key=self.api_key)
+            raise ValueError("OPENROUTER_API_KEY environment variable not set")
+        self.client = OpenAI(base_url=OPENROUTER_BASE_URL, api_key=self.api_key)
         self.move_history = []
 
     def get_ai_move(self, fen_position):
@@ -76,8 +94,8 @@ Respond with JSON in this exact format:
 
         try:
             response = self.client.chat.completions.create(
-                model="gpt-5.4",
-                reasoning_effort="low",
+                model=MODEL,
+                **_request_kwargs(MODEL),
                 messages=[
                     {
                         "role": "system",

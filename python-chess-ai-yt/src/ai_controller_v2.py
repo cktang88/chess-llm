@@ -19,7 +19,8 @@ from openai import OpenAI
 
 load_dotenv()
 
-MODEL = "openai/gpt-5.4"
+# Override with CHESS_MODEL, e.g. CHESS_MODEL=meta/muse-ember-1.1:free
+MODEL = os.environ.get("CHESS_MODEL") or "anthropic/claude-haiku-5.5"
 REASONING_EFFORT = "low"
 N_PROPOSE = 3
 PROPOSE_TEMPERATURE = 1.0
@@ -186,6 +187,19 @@ def _parse_candidate(raw: str, board: chess.Board) -> tuple[str | None, str]:
     return None, ""
 
 
+def _request_kwargs(model: str) -> dict:
+    """Per-model request settings. meta/ (muse-ember) needs a reasoning effort it accepts
+    (medium matched Haiku's move quality; low was clearly weaker), a large token budget so
+    reasoning doesn't truncate the answer, and Meta's own endpoint."""
+    if model.startswith("meta/"):
+        return {
+            "reasoning_effort": "medium",
+            "max_tokens": 32000,
+            "extra_body": {"provider": {"order": ["meta"], "allow_fallbacks": True}},
+        }
+    return {"reasoning_effort": REASONING_EFFORT}
+
+
 # ---------------------------------------------------------------------------
 # Controller
 # ---------------------------------------------------------------------------
@@ -222,7 +236,7 @@ class AIControllerV2:
                     {"role": "system", "content": PROPOSE_PROMPT},
                     {"role": "user", "content": user_msg},
                 ],
-                reasoning_effort=REASONING_EFFORT,
+                **_request_kwargs(self.model),
                 temperature=PROPOSE_TEMPERATURE,
             )
             return _parse_candidate(resp.choices[0].message.content or "", board)
@@ -250,7 +264,7 @@ class AIControllerV2:
                     {"role": "system", "content": SELECT_PROMPT},
                     {"role": "user", "content": user_msg},
                 ],
-                reasoning_effort=REASONING_EFFORT,
+                **_request_kwargs(self.model),
                 temperature=0.0,
             )
             content = resp.choices[0].message.content or ""

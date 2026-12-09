@@ -93,7 +93,7 @@ def run_select(screen) -> Selection:
          "3 parallel proposers + selector · OPENROUTER_API_KEY · ~-57% cp vs v1",
          ("v2", _load_v2)),
         ("v1: single-call baseline",
-         "hand-written prompt · OPENAI_API_KEY · original harness",
+         "hand-written prompt · OPENROUTER_API_KEY · original harness",
          ("v1", _load_v1)),
         ("No AI (human vs human)",
          "local two-player",
